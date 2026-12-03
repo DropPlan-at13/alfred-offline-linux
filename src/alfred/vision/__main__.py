@@ -9,7 +9,7 @@ from pathlib import Path
 
 from alfred.config.settings import load_settings
 from alfred.vision.camera import CameraError, capture_frame, too_dark
-from alfred.vision.classify import Classifier
+from alfred.vision.factory import make_classifier
 from alfred.vision.identify import identify_still
 
 
@@ -37,12 +37,12 @@ def main(argv: list[str] | None = None) -> int:
         if too_dark(frame):
             print("Note: the image is very dark. Improve the light for a better answer.")
 
-    clf = Classifier(s.resolve(v.model_path), s.resolve(v.labels_path), top_k=v.top_k)
+    clf = make_classifier(s)
     box = tuple(int(x) for x in args.box.split(",")) if args.box else None
     sighting = identify_still(frame, clf, box, online=v.online_lookup and not args.no_lookup,
                               lang=v.wiki_language, timeout=v.lookup_timeout_s,
                               min_confidence=v.min_confidence, maybe_confidence=v.maybe_confidence,
-                              min_margin=v.min_margin)
+                              min_ratio=v.min_ratio)
     if sighting.level == "confident":
         print(f"ALFRED sees: {sighting.best.label} ({sighting.best.probability:.0%})")
     elif sighting.level == "maybe":

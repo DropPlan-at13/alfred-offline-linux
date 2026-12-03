@@ -85,9 +85,12 @@ class VisionSettings:
     camera_index: int = 0
     settle_seconds: float = 1.5       # camera runs this long before the first picture (auto-exposure)
     top_k: int = 3
-    min_confidence: float = 0.35      # confident: top guess must reach this AND lead the second by min_margin
-    maybe_confidence: float = 0.15    # 'maybe': named as a guess only, never looked up
-    min_margin: float = 0.10
+    backend: str = "clip"             # "clip" (open vocabulary, default) or "imagenet" (1000 classes)
+    clip_dir: str = "data/models/vision/clip"
+    label_extra: str = "config/vision_labels_extra.txt"
+    min_confidence: float = 0.10      # confident: top guess must reach this AND be min_ratio x the second
+    maybe_confidence: float = 0.04    # 'maybe': named as a guess only, never looked up
+    min_ratio: float = 1.30
     preview_fps: float = 5.0          # live preview frame rate (no classification while previewing)
     online_lookup: bool = True        # send only the label text to Wikipedia; never the image
     wiki_language: str = "en"

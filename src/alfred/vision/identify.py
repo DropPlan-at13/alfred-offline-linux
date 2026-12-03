@@ -12,12 +12,13 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from alfred.ui.resources import WebLink, links_for
-from alfred.vision.classify import Classifier, Prediction
+from alfred.vision.classify import Prediction
 from alfred.vision.lookup import LookupError_, PageInfo, lookup
 
-MIN_CONFIDENCE = 0.35     # top guess must reach this to count as confident
-MAYBE_CONFIDENCE = 0.15   # below this there is no useful guess at all
-MIN_MARGIN = 0.10         # and the top guess must lead the second by this much to be confident
+# Defaults tuned for CLIP (open vocabulary, ~1200 labels, so probabilities are flat).
+MIN_CONFIDENCE = 0.10     # top guess must reach this to count as confident
+MAYBE_CONFIDENCE = 0.04   # below this there is no useful guess at all
+MIN_RATIO = 1.30          # and the top guess must be at least 1.3x the second guess to be confident
 
 
 @dataclass
@@ -39,10 +40,10 @@ class Sighting:
 
 
 def decide(predictions: list[Prediction], *, min_confidence: float = MIN_CONFIDENCE,
-           maybe_confidence: float = MAYBE_CONFIDENCE, min_margin: float = MIN_MARGIN) -> str:
+           maybe_confidence: float = MAYBE_CONFIDENCE, min_ratio: float = MIN_RATIO) -> str:
     best = predictions[0].probability
     second = predictions[1].probability if len(predictions) > 1 else 0.0
-    if best >= min_confidence and best - second >= min_margin:
+    if best >= min_confidence and best >= min_ratio * second:
         return "confident"
     if best >= maybe_confidence:
         return "maybe"
@@ -53,9 +54,9 @@ def sighting_from_predictions(predictions: list[Prediction], *, online: bool, la
                               timeout: float = 6.0, lookup_fn=None,
                               min_confidence: float = MIN_CONFIDENCE,
                               maybe_confidence: float = MAYBE_CONFIDENCE,
-                              min_margin: float = MIN_MARGIN) -> Sighting:
+                              min_ratio: float = MIN_RATIO) -> Sighting:
     level = decide(predictions, min_confidence=min_confidence,
-                   maybe_confidence=maybe_confidence, min_margin=min_margin)
+                   maybe_confidence=maybe_confidence, min_ratio=min_ratio)
     sighting = Sighting(predictions=predictions, level=level)
     if level == "unknown":
         sighting.note = "Not sure what this is. Try a closer, well-lit view, or hold the object still."

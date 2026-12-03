@@ -1,0 +1,258 @@
+mechanical pencil
+pencil
+wooden pencil
+pen
+ballpoint pen
+marker pen
+highlighter
+eraser
+pencil sharpener
+stapler
+paper clip
+ruler
+protractor
+compass drawing tool
+scissors
+glue stick
+notebook
+exercise book
+sticky note
+envelope
+paper
+book
+textbook
+calculator
+laptop
+computer keyboard
+computer mouse
+computer monitor
+desktop computer
+tablet computer
+smartphone
+mobile phone
+cellular telephone
+earbuds
+wireless earphones
+headphones
+smartwatch
+wristwatch
+television remote control
+game controller
+USB flash drive
+USB cable
+charging cable
+power bank
+battery
+AA battery
+light bulb
+extension cord
+electrical plug
+power socket
+soldering iron
+multimeter
+oscilloscope
+breadboard
+electronic circuit board
+printed circuit board
+resistor
+capacitor
+transistor
+integrated circuit chip
+microcontroller board
+Raspberry Pi board
+Arduino board
+electric motor
+servo motor
+gear
+ball bearing
+bolt
+screw
+nut hardware
+washer
+wrench
+spanner
+screwdriver
+hammer
+pliers
+hand saw
+drill
+tape measure
+spirit level
+clamp
+hacksaw
+allen key
+toolbox
+safety goggles
+hard hat
+glove
+face mask
+first aid kit
+bandage
+thermometer
+medicine bottle
+pill bottle
+blood pressure monitor
+stethoscope
+test tube
+beaker
+microscope
+petri dish
+flask
+lab coat
+pipette
+magnifying glass
+flashlight
+torch
+lantern
+candle
+lighter
+matchbox
+key
+keychain
+wallet
+purse
+handbag
+backpack
+suitcase
+umbrella
+sunglasses
+eyeglasses
+spectacles
+hat
+cap
+shoe
+sandal
+sock
+t-shirt
+jeans
+watch strap
+bracelet
+ring
+necklace
+coin
+banknote
+credit card
+identity card
+passport
+id badge
+headset
+microphone
+speaker loudspeaker
+camera
+webcam
+projector
+printer
+scanner
+paper shredder
+desk lamp
+office chair
+desk
+whiteboard
+marker board
+clock
+alarm clock
+mug
+coffee cup
+water bottle
+drinking glass
+wine glass
+plate
+bowl
+fork
+spoon
+knife
+chopsticks
+kettle
+toaster
+microwave oven
+refrigerator
+washing machine
+vacuum cleaner
+iron for clothes
+hair dryer
+toothbrush
+toothpaste
+comb
+hairbrush
+soap
+shampoo bottle
+towel
+pillow
+blanket
+toilet paper
+tissue box
+sponge
+broom
+mop
+bucket
+spray bottle
+light switch
+door handle
+padlock
+lock
+chain
+rope
+cable tie
+tape roll
+adhesive tape
+rubber band
+hook
+nail
+brick
+tile
+wood plank
+pipe
+faucet tap
+valve
+pump
+fan
+air conditioner
+radiator
+solar panel
+wind turbine
+drone
+toy car
+toy robot
+robot
+remote controlled car
+skateboard
+bicycle helmet
+football
+cricket bat
+tennis racket
+guitar
+violin
+piano
+drum
+apple
+banana
+orange fruit
+lemon
+mango
+tomato
+potato
+onion
+carrot
+bread
+egg
+cheese
+chocolate bar
+biscuit
+cake
+pizza slice
+sandwich
+rice
+noodles
+tea
+coffee
+cola bottle
+juice carton
+plant
+houseplant
+flower
+leaf
+tree
+rock
+stone
+sand
+glass jar

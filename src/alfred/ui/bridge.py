@@ -127,10 +127,8 @@ class Bridge(QObject):
 
     def _classifier_for_vision(self):
         if self._classifier is None:
-            from alfred.vision.classify import Classifier
-            v = self.settings.vision
-            self._classifier = Classifier(self.settings.resolve(v.model_path),
-                                          self.settings.resolve(v.labels_path), top_k=v.top_k)
+            from alfred.vision.factory import make_classifier
+            self._classifier = make_classifier(self.settings)
         return self._classifier
 
     def set_camera(self, on: bool) -> None:
@@ -185,7 +183,7 @@ class Bridge(QObject):
                 self._still, clf, box, online=v.online_lookup, lang=v.wiki_language,
                 timeout=v.lookup_timeout_s, lookup_fn=self._cached_lookup,
                 min_confidence=v.min_confidence, maybe_confidence=v.maybe_confidence,
-                min_margin=v.min_margin)
+                min_ratio=v.min_ratio)
             self._last_sighting = sighting
             self.vision_result.emit({"sighting": sighting, "dark": too_dark(self._still),
                                      "boxed": box is not None})

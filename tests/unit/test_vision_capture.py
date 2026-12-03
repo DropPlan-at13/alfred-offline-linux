@@ -65,6 +65,6 @@ def test_spoken_answers_by_level():
     maybe = Sighting([Prediction("syringe", 0.2)], "maybe")
     unk = Sighting([Prediction("x", 0.01)], "unknown")
     assert spoken_answer(conf).startswith("I think it's a syringe, 70% sure. A syringe is a simple pump.")
-    assert "not confident" in spoken_answer(maybe)
+    assert "probably a syringe" in spoken_answer(maybe) and "not sure" in spoken_answer(maybe)
     assert "can't tell" in spoken_answer(unk)
     assert "http" not in spoken_answer(conf)   # links are never read aloud

@@ -17,7 +17,9 @@ def spoken_answer(sighting) -> str:
         return (f"I think it's a {best.label}, {pct} sure. I couldn't look it up just now, "
                 "so the search links are in the Resources panel.")
     if sighting.level == "maybe":
-        return (f"My best guess is {best.label}, but I'm not confident ({pct}). "
+        alts = [p.label for p in sighting.predictions[1:2]]
+        either = f"{best.label} or {alts[0]}" if alts else best.label
+        return (f"It's probably a {either}, but I'm not sure. "
                 "Check the search links in the Resources panel.")
     return ("I can't tell what it is. Capture again with the object filling the box, "
             "in good light.")

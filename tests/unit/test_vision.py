@@ -54,7 +54,7 @@ def test_confident_label_is_the_only_thing_sent(monkeypatch):
 def test_unsure_sends_nothing(monkeypatch):
     calls = []
     _no_network(monkeypatch, calls)
-    clf = FakeClassifier([("spotlight", 0.05)])
+    clf = FakeClassifier([("spotlight", 0.02)])
     s = ident.identify_frame(np.zeros((224, 224, 3), np.uint8), clf, min_confidence=0.25, online=True)
     assert calls == [] and not s.confident and s.level == "unknown" and s.links == []
 

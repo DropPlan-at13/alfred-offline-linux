@@ -65,9 +65,12 @@ vision:
   settle_seconds: 1.5           # run the camera this long before the first picture (auto-exposure)
   preview_fps: 5               # live preview only; nothing is classified until you capture
   top_k: 3
-  min_confidence: 0.35          # confident: named and looked up (also needs min_margin over the 2nd guess)
-  maybe_confidence: 0.15        # between this and min_confidence: named as a guess, not looked up
-  min_margin: 0.10
+  backend: clip                 # clip = open vocabulary (default); imagenet = 1000 classes only
+  clip_dir: data/models/vision/clip
+  label_extra: config/vision_labels_extra.txt
+  min_confidence: 0.10          # confident: named and looked up (top guess also needs min_ratio x the 2nd)
+  maybe_confidence: 0.04        # between this and min_confidence: named as a guess, not looked up
+  min_ratio: 1.30
   online_lookup: true           # looks the label up on Wikipedia; the image is never sent
   wiki_language: en
   lookup_timeout_s: 6.0

@@ -52,7 +52,8 @@ library doesn't cover a question, ALFRED says so instead of making things up.
 ### 👁️ Capture, draw a box, get the name and the link
 Open the camera, click **Capture** (the light goes off), then drag a box around the object and click
 **Identify selection**. Only that part of the picture is classified, on your CPU, once per request, so
-nothing runs in the background. You get the name, Wikipedia links, and an answer in chat when you ask
+nothing runs in the background. Recognition uses CLIP, which scores the picture against about 1,200 labels
+(ImageNet plus everyday and engineering items in `config/vision_labels_extra.txt`). You get the name, Wikipedia links, and an answer in chat when you ask
 "what am I showing?". The picture never leaves your computer.
 
 </td>
@@ -110,7 +111,7 @@ python3 -m venv .venv
 scripts/download_model.sh             # 1.1 GB  Qwen3-1.7B (the language model)
 scripts/download_voice_models.sh      # 190 MB  speech recognition and voice
 scripts/download_embedding_model.sh   # 34 MB   semantic memory search
-scripts/download_vision_models.sh     # 14 MB   image classifier and labels
+scripts/download_vision_models.sh     # 170 MB  CLIP (open vocabulary) and MobileNetV2
 
 .venv/bin/alfred-ui                   # the desktop window
 ```
@@ -200,7 +201,7 @@ tests that run the real speech and vision models through a scripted voice conver
 - [ ] **Computer control**: file and app tools behind a permission policy. Read-only actions run
       automatically, writes need confirmation, nothing runs as root, and every action is logged.
 - [ ] **"Alfred, what is this?"**: the vision trigger by voice.
-- [ ] **Open-vocabulary vision** (CLIP-style), so unusual objects can be named.
+- [x] **Open-vocabulary vision** (CLIP), so objects outside ImageNet can be named.
 - [ ] **OCR** for scanned PDFs.
 
 The original design and its trade-offs: [docs/architecture.md](docs/architecture.md).
