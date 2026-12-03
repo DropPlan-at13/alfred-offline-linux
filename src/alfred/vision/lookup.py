@@ -37,7 +37,7 @@ def first_sentences(text: str, n: int = 2) -> str:
     return " ".join(_SENTENCE.split(text.strip())[:n])
 
 
-def lookup(query: str, lang: str = "en", limit: int = 3, timeout: float = 6.0) -> list[PageInfo]:
+def lookup(query: str, lang: str = "en", limit: int = 2, timeout: float = 6.0) -> list[PageInfo]:
     query = query.strip()
     if not query:
         return []

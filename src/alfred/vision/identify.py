@@ -84,3 +84,35 @@ def identify_frame(bgr: np.ndarray, classifier: Classifier, *, online: bool, lan
                    timeout: float = 6.0, lookup_fn=None, **thresholds) -> Sighting:
     return sighting_from_predictions(classifier.classify(bgr), online=online, lang=lang,
                                      timeout=timeout, lookup_fn=lookup_fn, **thresholds)
+
+
+MIN_BOX = 24   # smallest selection (pixels) that counts as a box; smaller falls back to the whole still
+
+
+def crop_region(bgr: np.ndarray, box: tuple[int, int, int, int] | None) -> np.ndarray:
+    """The selected box, padded to a square so the whole object survives the model's centre crop."""
+    import cv2
+
+    if box is None:
+        region = bgr
+    else:
+        x, y, w, h = box
+        H, W = bgr.shape[:2]
+        x, y = max(0, x), max(0, y)
+        region = bgr[y:min(H, y + h), x:min(W, x + w)]
+        if region.shape[0] < MIN_BOX or region.shape[1] < MIN_BOX:
+            region = bgr
+    h, w = region.shape[:2]
+    side = max(h, w)
+    top, left = (side - h) // 2, (side - w) // 2
+    return cv2.copyMakeBorder(region, top, side - h - top, left, side - w - left,
+                              cv2.BORDER_CONSTANT, value=(114, 114, 114))
+
+
+def identify_still(bgr: np.ndarray, classifier: Classifier, box=None, *, online: bool, lang: str = "en",
+                   timeout: float = 6.0, lookup_fn=None, **thresholds) -> Sighting:
+    """Identify one captured still, or the box selected on it. Runs once per request (no loop)."""
+    crop = crop_region(bgr, box)
+    predictions = classifier.top(classifier.probabilities_tta(crop))
+    return sighting_from_predictions(predictions, online=online, lang=lang, timeout=timeout,
+                                     lookup_fn=lookup_fn, **thresholds)

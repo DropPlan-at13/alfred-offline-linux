@@ -38,7 +38,8 @@ def preprocess(bgr: np.ndarray) -> np.ndarray:
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
     h, w = rgb.shape[:2]
     scale = 256 / min(h, w)
-    rgb = cv2.resize(rgb, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
+    interp = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR   # INTER_AREA is for shrinking
+    rgb = cv2.resize(rgb, (round(w * scale), round(h * scale)), interpolation=interp)
     h, w = rgb.shape[:2]
     top, left = (h - 224) // 2, (w - 224) // 2
     crop = rgb[top:top + 224, left:left + 224].astype(np.float32) / 255.0
@@ -71,6 +72,12 @@ class Classifier:
         """Probability for each of the 1000 labels."""
         logits = self.session.run(None, {self._input: preprocess(enhance_low_light(bgr))[None]})[0][0]
         return softmax(logits)
+
+    def probabilities_tta(self, bgr: np.ndarray) -> np.ndarray:
+        """Average over the image and its mirror image: a cheap way to steady the guess."""
+        import cv2
+
+        return (self.probabilities(bgr) + self.probabilities(cv2.flip(bgr, 1))) / 2
 
     def top(self, probs: np.ndarray) -> list[Prediction]:
         order = np.argsort(-probs)[: self.top_k]

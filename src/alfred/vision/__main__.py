@@ -10,13 +10,14 @@ from pathlib import Path
 from alfred.config.settings import load_settings
 from alfred.vision.camera import CameraError, capture_frame, too_dark
 from alfred.vision.classify import Classifier
-from alfred.vision.identify import identify_frame
+from alfred.vision.identify import identify_still
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="alfred-vision")
     parser.add_argument("--image", type=Path, help="classify a picture file instead of the camera")
     parser.add_argument("--no-lookup", action="store_true", help="do not contact Wikipedia")
+    parser.add_argument("--box", help="x,y,w,h in pixels: identify only this part of the picture")
     args = parser.parse_args(argv)
 
     s = load_settings()
@@ -37,7 +38,8 @@ def main(argv: list[str] | None = None) -> int:
             print("Note: the image is very dark. Improve the light for a better answer.")
 
     clf = Classifier(s.resolve(v.model_path), s.resolve(v.labels_path), top_k=v.top_k)
-    sighting = identify_frame(frame, clf, online=v.online_lookup and not args.no_lookup,
+    box = tuple(int(x) for x in args.box.split(",")) if args.box else None
+    sighting = identify_still(frame, clf, box, online=v.online_lookup and not args.no_lookup,
                               lang=v.wiki_language, timeout=v.lookup_timeout_s,
                               min_confidence=v.min_confidence, maybe_confidence=v.maybe_confidence,
                               min_margin=v.min_margin)

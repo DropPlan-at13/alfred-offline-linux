@@ -84,13 +84,11 @@ class VisionSettings:
     labels_path: str = "data/models/vision/imagenet_classes.txt"
     camera_index: int = 0
     settle_seconds: float = 1.5       # camera runs this long before the first picture (auto-exposure)
-    idle_off_s: float = 300.0         # camera switches itself off after this long without a new object (0 = never)
     top_k: int = 3
     min_confidence: float = 0.35      # confident: top guess must reach this AND lead the second by min_margin
     maybe_confidence: float = 0.15    # 'maybe': named as a guess only, never looked up
     min_margin: float = 0.10
-    smooth_samples: int = 4           # decisions use the average of this many samples
-    sample_interval_s: float = 0.5    # how often the view is sampled
+    preview_fps: float = 5.0          # live preview frame rate (no classification while previewing)
     online_lookup: bool = True        # send only the label text to Wikipedia; never the image
     wiki_language: str = "en"
     lookup_timeout_s: float = 6.0

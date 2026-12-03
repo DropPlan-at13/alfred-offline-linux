@@ -40,6 +40,7 @@ class Bridge(QObject):
     vision_result = Signal(object)        # dict: sighting summary, or {"error": text}
     camera_state = Signal(bool, str)      # camera on/off, status text
     preview = Signal(object)              # numpy BGR frame for the live preview
+    still = Signal(object)                # the captured still (numpy BGR)
 
     def __init__(self, settings, use_mic: bool = True, parent=None) -> None:
         super().__init__(parent)
@@ -48,7 +49,11 @@ class Bridge(QObject):
         self.va = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
-        self._session = None
+        self._session = None                # camera session
+        self._classifier = None
+        self._still = None
+        self._last_sighting = None
+        self._lookup_cache: dict = {}
 
     # ---- lifecycle ---------------------------------------------------------------
     def start(self) -> None:
@@ -65,6 +70,7 @@ class Bridge(QObject):
             self.va.on_state = lambda st, d: self.state_changed.emit(st.value, d)
             self.va.on_text = self._on_text
             self.va.speak_replies = True
+            self.va.assistant.vision_hook = self._vision_answer
             self.va.assistant.llm.load()
             self.va.stt.load()
             self.va.speech.tts.load()
@@ -103,27 +109,29 @@ class Bridge(QObject):
         if self.va is not None:
             self.va.stop_now()
 
-    # ---- camera ------------------------------------------------------------------
-    def _vision(self):
-        """The camera session, created on first use (loads the classifier once)."""
+    # ---- camera and identification -------------------------------------------------
+    # The camera is on only while you use it: Capture freezes one still and turns the light off.
+    # Identification runs once per request on the still (or the box you drew). Nothing runs
+    # continuously, so the laptop stays free for speech and the model.
+    def _camera_session(self):
         if self._session is None:
             from alfred.vision.camera import Camera
-            from alfred.vision.classify import Classifier
-            from alfred.vision.session import VisionSession
+            from alfred.vision.session import CameraSession
             v = self.settings.vision
-            clf = Classifier(self.settings.resolve(v.model_path),
-                             self.settings.resolve(v.labels_path), top_k=v.top_k)
-            self._session = VisionSession(
-                clf, camera_factory=lambda: Camera(v.camera_index),
-                min_confidence=v.min_confidence, maybe_confidence=v.maybe_confidence,
-                min_margin=v.min_margin, online=v.online_lookup, lang=v.wiki_language,
-                timeout=v.lookup_timeout_s, settle_seconds=v.settle_seconds,
-                sample_interval_s=v.sample_interval_s, smooth_samples=v.smooth_samples,
-                idle_off_s=v.idle_off_s,
-                on_sighting=self._on_sighting,
+            self._session = CameraSession(
+                camera_factory=lambda: Camera(v.camera_index), settle_seconds=v.settle_seconds,
+                preview_fps=v.preview_fps,
                 on_preview=lambda frame: self.preview.emit(frame),
                 on_camera=lambda on, text: self.camera_state.emit(on, text))
         return self._session
+
+    def _classifier_for_vision(self):
+        if self._classifier is None:
+            from alfred.vision.classify import Classifier
+            v = self.settings.vision
+            self._classifier = Classifier(self.settings.resolve(v.model_path),
+                                          self.settings.resolve(v.labels_path), top_k=v.top_k)
+        return self._classifier
 
     def set_camera(self, on: bool) -> None:
         threading.Thread(target=self._set_camera, args=(on,), name="alfred-camera-ctl",
@@ -132,32 +140,75 @@ class Bridge(QObject):
     def _set_camera(self, on: bool) -> None:
         from alfred.vision.camera import CameraError
         try:
-            session = self._vision()
-            session.start() if on else session.stop("Camera off")
+            session = self._camera_session()
+            if on:
+                session.start()
+            else:
+                session.stop("Camera off")
         except CameraError as exc:
             self.camera_state.emit(False, str(exc))
-            self.vision_result.emit({"error": str(exc)})
         except Exception as exc:
             log.exception("camera control failed")
             self.camera_state.emit(False, f"Camera problem: {exc}")
 
-    def look(self) -> None:
-        """Identify what the camera sees now. Turns the camera on if it is off, and leaves it on."""
-        threading.Thread(target=self._look, name="alfred-look", daemon=True).start()
+    def capture(self) -> None:
+        threading.Thread(target=self._capture, name="alfred-capture", daemon=True).start()
 
-    def _look(self) -> None:
+    def _capture(self) -> None:
         from alfred.vision.camera import CameraError
         try:
-            self._vision().identify_now()
+            frame = self._camera_session().capture()
+            self._still = frame
+            self.still.emit(frame)
         except CameraError as exc:
-            self.camera_state.emit(False, str(exc))
             self.vision_result.emit({"error": str(exc)})
         except Exception as exc:
-            log.exception("vision failed")
-            self.vision_result.emit({"error": f"Vision failed: {exc}"})
+            log.exception("capture failed")
+            self.vision_result.emit({"error": f"Capture failed: {exc}"})
 
-    def _on_sighting(self, sighting, dark: bool) -> None:
-        self.vision_result.emit({"sighting": sighting, "dark": dark})
+    def identify(self, box=None) -> None:
+        """Identify the captured still, or the box (x, y, w, h in still pixels) drawn on it."""
+        threading.Thread(target=self._identify, args=(box,), name="alfred-identify",
+                         daemon=True).start()
+
+    def _identify(self, box) -> None:
+        from alfred.vision.identify import identify_still
+        from alfred.vision.lookup import lookup
+        from alfred.vision.camera import too_dark
+        if self._still is None:
+            self.vision_result.emit({"error": "Capture a picture first, then select the object."})
+            return
+        v = self.settings.vision
+        try:
+            clf = self._classifier_for_vision()
+            sighting = identify_still(
+                self._still, clf, box, online=v.online_lookup, lang=v.wiki_language,
+                timeout=v.lookup_timeout_s, lookup_fn=self._cached_lookup,
+                min_confidence=v.min_confidence, maybe_confidence=v.maybe_confidence,
+                min_margin=v.min_margin)
+            self._last_sighting = sighting
+            self.vision_result.emit({"sighting": sighting, "dark": too_dark(self._still),
+                                     "boxed": box is not None})
+        except Exception as exc:
+            log.exception("identification failed")
+            self.vision_result.emit({"error": f"Identification failed: {exc}"})
+
+    def _cached_lookup(self, label, lang="en", timeout=6.0):
+        from alfred.vision.lookup import lookup
+        if label not in self._lookup_cache:
+            self._lookup_cache[label] = lookup(label, lang=lang, timeout=timeout)
+        return self._lookup_cache[label]
+
+    def _vision_answer(self, question: str) -> str | None:
+        """Chat and voice: answer 'what am I showing?' from the last identification (or None)."""
+        from alfred.vision.intent import is_vision_question
+        from alfred.vision.answer import spoken_answer
+        if not is_vision_question(question):
+            return None
+        if self._still is None or self._last_sighting is None:
+            return ("I can't see anything yet. Open the camera in the ALFRED window, click Capture, "
+                    "draw a box around the object, and click Identify selection. Then ask me again.")
+        return spoken_answer(self._last_sighting)
 
     def set_speak(self, on: bool) -> None:
         if self.va is not None:

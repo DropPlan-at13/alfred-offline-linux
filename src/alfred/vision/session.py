@@ -1,136 +1,80 @@
-"""A live vision session: camera on, preview, and identification of what is in view.
+"""Camera session for the window: a live preview, then a single still when you ask for one.
 
-Identification is smoothed: the last few samples are averaged before deciding, so a single noisy
-frame cannot change the answer. A new name is reported only when the decision changes. Lookups are
-cached per label, so the same object is not searched twice."""
+Nothing is classified while the camera runs. Classification happens only when you identify a
+captured still (see bridge / identify.py). That keeps the CPU free on a low-end laptop, and the
+camera light goes off as soon as the still is taken."""
 from __future__ import annotations
 
 import threading
 import time
-from collections import deque
 from typing import Callable
 
 import numpy as np
 
-from alfred.vision.camera import Camera, too_dark
-from alfred.vision.identify import MAYBE_CONFIDENCE, MIN_CONFIDENCE, MIN_MARGIN, sighting_from_predictions
-from alfred.vision.lookup import lookup as wiki_lookup
+from alfred.vision.camera import Camera, CameraError
 
 
-class VisionSession:
-    def __init__(self, classifier, *, camera_factory: Callable[[], Camera],
-                 online: bool, lang: str = "en", timeout: float = 6.0,
-                 min_confidence: float = MIN_CONFIDENCE, maybe_confidence: float = MAYBE_CONFIDENCE,
-                 min_margin: float = MIN_MARGIN,
-                 settle_seconds: float = 1.5, sample_interval_s: float = 0.5, smooth_samples: int = 4,
-                 preview_interval_s: float = 0.2, idle_off_s: float = 300.0,
-                 on_sighting: Callable[[object, bool], None] = lambda s, dark: None,
+class CameraSession:
+    def __init__(self, *, camera_factory: Callable[[], Camera], settle_seconds: float = 1.5,
+                 preview_fps: float = 5.0,
                  on_preview: Callable[[np.ndarray], None] = lambda frame: None,
-                 on_camera: Callable[[bool, str], None] = lambda on, text: None,
-                 lookup_fn=wiki_lookup) -> None:
-        self.classifier = classifier
+                 on_camera: Callable[[bool, str], None] = lambda on, text: None) -> None:
         self.camera_factory = camera_factory
-        self.online, self.lang, self.timeout = online, lang, timeout
-        self.thresholds = dict(min_confidence=min_confidence, maybe_confidence=maybe_confidence,
-                               min_margin=min_margin)
         self.settle_seconds = settle_seconds
-        self.sample_interval_s = sample_interval_s
-        self.smooth_samples = max(1, smooth_samples)
-        self.preview_interval_s = preview_interval_s
-        self.idle_off_s = idle_off_s
-        self.on_sighting, self.on_preview, self.on_camera = on_sighting, on_preview, on_camera
-        self.lookup_fn = lookup_fn
-        self._cache: dict[str, list] = {}
+        self.preview_interval = 1.0 / max(preview_fps, 0.5)
+        self.on_preview, self.on_camera = on_preview, on_camera
         self._lock = threading.Lock()
         self._camera: Camera | None = None
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
-        self._force = threading.Event()
 
     @property
     def running(self) -> bool:
-        return self._thread is not None and self._thread.is_alive()
+        return self._camera is not None
 
     def start(self) -> None:
-        """Turn the camera on. Does nothing if it is already on."""
+        """Turn the camera on (light on). Raises CameraError if the device cannot be opened."""
         with self._lock:
-            if self.running:
+            if self._camera is not None:
                 return
             cam = self.camera_factory()
-            cam.open()                      # raises CameraError if the device is unavailable
+            cam.open()
             self._camera = cam
             self._stop.clear()
-            self._thread = threading.Thread(target=self._run, name="alfred-vision", daemon=True)
+            self._thread = threading.Thread(target=self._preview_loop, args=(cam,),
+                                            name="alfred-preview", daemon=True)
             self._thread.start()
         self.on_camera(True, "Camera on")
 
-    def stop(self, reason: str = "Camera off") -> None:
-        """Turn the camera off, release the device, and wait for the session thread to finish."""
+    def _preview_loop(self, cam: Camera) -> None:
+        last = 0.0
+        while not self._stop.is_set():
+            frame, _ = cam.latest()
+            now = time.monotonic()
+            if frame is not None and now - last >= self.preview_interval:
+                last = now
+                self.on_preview(frame)
+            time.sleep(0.02)
+
+    def capture(self) -> np.ndarray:
+        """Take one settled still, then turn the camera off. Raises CameraError if no camera is on."""
         with self._lock:
-            thread = self._thread
-            if thread is None:
+            cam = self._camera
+        if cam is None:
+            raise CameraError("The camera is not on.")
+        frame = cam.wait_ready(settle_seconds=self.settle_seconds)
+        self.stop("Captured. Camera off")
+        return frame
+
+    def stop(self, reason: str = "Camera off") -> None:
+        with self._lock:
+            cam, thread = self._camera, self._thread
+            if cam is None:
                 return
             self._stop.set()
-        if thread is not threading.current_thread():
-            thread.join(timeout=5)
-        self._release(reason)
-
-    def _release(self, reason: str) -> None:
-        with self._lock:
-            if self._camera is not None:
-                self._camera.close()
             self._camera = None
             self._thread = None
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=3)
+        cam.close()
         self.on_camera(False, reason)
-
-    def identify_now(self) -> None:
-        """Report what is in view now (after the smoothing window fills). Turns the camera on if needed."""
-        if not self.running:
-            self.start()
-        self._force.set()
-
-    def _lookup(self, label, lang="en", timeout=6.0):
-        if label not in self._cache:
-            self._cache[label] = self.lookup_fn(label, lang=lang, timeout=timeout)
-        return self._cache[label]
-
-    def _run(self) -> None:
-        cam = self._camera
-        window: deque = deque(maxlen=self.smooth_samples)
-        last_stamp = None
-        last_sample = 0.0
-        last_preview = 0.0
-        last_key = None
-        last_activity = time.monotonic()
-        while not self._stop.is_set():
-            if time.monotonic() - cam.opened_at < self.settle_seconds:
-                time.sleep(0.05)
-                continue
-            frame, stamp = cam.latest()
-            if frame is None:
-                time.sleep(0.02)
-                continue
-            now = time.monotonic()
-            if now - last_preview >= self.preview_interval_s:
-                last_preview = now
-                self.on_preview(frame)
-            if stamp != last_stamp and now - last_sample >= self.sample_interval_s:
-                last_stamp, last_sample = stamp, now
-                window.append(self.classifier.probabilities(frame))
-                if len(window) == self.smooth_samples:
-                    preds = self.classifier.top(np.mean(window, axis=0))
-                    sighting = sighting_from_predictions(
-                        preds, online=self.online, lang=self.lang, timeout=self.timeout,
-                        lookup_fn=self._lookup, **self.thresholds)
-                    key = (sighting.level, sighting.best.label if sighting.level != "unknown" else None)
-                    forced = self._force.is_set()
-                    if forced or key != last_key:
-                        self._force.clear()
-                        last_key = key
-                        last_activity = now
-                        self.on_sighting(sighting, too_dark(frame) if forced else False)
-            if self.idle_off_s and now - last_activity > self.idle_off_s:
-                self._stop.set()
-                self._release("Camera turned off after a few minutes without a new object")
-                return
-            time.sleep(0.02)

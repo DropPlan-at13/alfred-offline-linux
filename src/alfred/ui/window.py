@@ -7,8 +7,8 @@ import html
 import math
 import time
 
-from PySide6.QtCore import Qt, QTimer, QRectF
-from PySide6.QtGui import QColor, QPainter, QRadialGradient, QPen, QTextCursor
+from PySide6.QtCore import QPoint, Qt, QTimer, QRectF
+from PySide6.QtGui import QColor, QImage, QPainter, QRadialGradient, QPen, QTextCursor
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QMainWindow, QPushButton, QScrollArea, QTextBrowser, QVBoxLayout,
                                QWidget, QFrame, QCheckBox)
@@ -112,6 +112,105 @@ class Avatar(QWidget):
         p.end()
 
 
+class FrameView(QWidget):
+    """The live preview or a captured still. After a capture you can drag a box around the object."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setMinimumSize(316, 237)
+        self.setMaximumHeight(260)
+        self._image: QImage | None = None
+        self._size = (0, 0)
+        self._text = "Camera is off"
+        self._selectable = False
+        self._drag: tuple[QPoint, QPoint] | None = None
+        self._box: tuple[int, int, int, int] | None = None   # x, y, w, h in image pixels
+
+    def set_frame(self, bgr) -> None:
+        import cv2
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        h, w, _ = rgb.shape
+        self._image = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888).copy()
+        self._size = (w, h)
+        self.update()
+
+    def set_text(self, text: str) -> None:
+        self._image = None
+        self._text = text
+        self._box = None
+        self.update()
+
+    def set_selectable(self, on: bool) -> None:
+        self._selectable = on
+        self._box = None
+        self._drag = None
+        self.update()
+
+    def selection(self):
+        return self._box
+
+    def _geometry(self):
+        if self._image is None:
+            return None
+        W, H = self.width(), self.height()
+        w, h = self._size
+        scale = min(W / w, H / h)
+        dw, dh = w * scale, h * scale
+        return (W - dw) / 2, (H - dh) / 2, scale
+
+    def _to_image(self, p: QPoint) -> tuple[int, int]:
+        ox, oy, scale = self._geometry()
+        w, h = self._size
+        x = min(max(0, (p.x() - ox) / scale), w)
+        y = min(max(0, (p.y() - oy) / scale), h)
+        return int(x), int(y)
+
+    def mousePressEvent(self, event) -> None:
+        if self._selectable and self._image is not None:
+            self._drag = (event.position().toPoint(), event.position().toPoint())
+            self.update()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag is not None:
+            self._drag = (self._drag[0], event.position().toPoint())
+            self.update()
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self._drag is None:
+            return
+        a, b = self._to_image(self._drag[0]), self._to_image(event.position().toPoint())
+        x, y = min(a[0], b[0]), min(a[1], b[1])
+        w, h = abs(a[0] - b[0]), abs(a[1] - b[1])
+        self._box = (x, y, w, h) if w >= 8 and h >= 8 else None
+        self._drag = None
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor("#05070d"))
+        geo = self._geometry()
+        if self._image is None or geo is None:
+            p.setPen(QColor("#5f6e8a"))
+            p.drawText(self.rect(), Qt.AlignCenter, self._text)
+            p.end()
+            return
+        ox, oy, scale = geo
+        w, h = self._size
+        target = QRectF(ox, oy, w * scale, h * scale)
+        p.drawImage(target, self._image)
+        rect = None
+        if self._drag is not None:
+            rect = QRectF(self._drag[0], self._drag[1]).normalized()
+        elif self._box is not None:
+            x, y, bw, bh = self._box
+            rect = QRectF(ox + x * scale, oy + y * scale, bw * scale, bh * scale)
+        if rect is not None:
+            p.setPen(QPen(QColor("#ffd38a"), 2))
+            p.setBrush(QColor(255, 211, 138, 40))
+            p.drawRect(rect)
+        p.end()
+
+
 class ResourceCard(QFrame):
     def __init__(self, link, open_fn) -> None:
         super().__init__()
@@ -138,6 +237,7 @@ class Window(QMainWindow):
         self.setStyleSheet(STYLE)
         self._reply_open = False
         self._viewing_history = False
+        self._still_shown = False
 
         root = QWidget(objectName="root")
         self.setCentralWidget(root)
@@ -192,10 +292,6 @@ class Window(QMainWindow):
         self.input.returnPressed.connect(self.send)
         self.send_btn = QPushButton("Send", objectName="primary")
         self.send_btn.clicked.connect(self.send)
-        self.look_btn = QPushButton("Look at something")
-        self.look_btn.setToolTip("Take a picture with the camera and say what it is")
-        self.look_btn.clicked.connect(self.look)
-        row.addWidget(self.look_btn)
         self.stop_btn = QPushButton("Stop", objectName="danger")
         self.stop_btn.clicked.connect(bridge.stop)
         row.addWidget(self.input, 1)
@@ -208,18 +304,31 @@ class Window(QMainWindow):
 
         # ---- right: resources -------------------------------------------------------
         right = QVBoxLayout()
-        self.preview_label = QLabel("Camera is off")
-        self.preview_label.setAlignment(Qt.AlignCenter)
-        self.preview_label.setFixedSize(316, 237)
-        self.preview_label.setStyleSheet("background:#05070d; border:1px solid #22304d; "
-                                         "border-radius:10px; color:#5f6e8a;")
-        right.addWidget(self.preview_label)
-        self.camera_btn = QPushButton("Turn camera on")
+        self.frame_view = FrameView()
+        self.frame_view.set_text("Camera is off")
+        right.addWidget(self.frame_view)
+        cam_row = QHBoxLayout()
+        self.camera_btn = QPushButton("Open camera")
         self.camera_btn.setCheckable(True)
-        self.camera_btn.setToolTip("The camera stays on until you turn it off, or after 5 minutes "
-                                   "without a new object.")
+        self.camera_btn.setToolTip("Turns the camera on for a live preview.")
         self.camera_btn.toggled.connect(self.on_camera_toggled)
-        right.addWidget(self.camera_btn)
+        self.capture_btn = QPushButton("Capture")
+        self.capture_btn.setToolTip("Take one still and turn the camera off.")
+        self.capture_btn.setEnabled(False)
+        self.capture_btn.clicked.connect(bridge.capture)
+        cam_row.addWidget(self.camera_btn)
+        cam_row.addWidget(self.capture_btn)
+        right.addLayout(cam_row)
+        id_row = QHBoxLayout()
+        self.identify_btn = QPushButton("Identify selection", objectName="primary")
+        self.identify_btn.setToolTip("Identify the box you drew on the still. Without a box, the whole still.")
+        self.identify_btn.setEnabled(False)
+        self.identify_btn.clicked.connect(lambda: bridge.identify(self.frame_view.selection()))
+        id_row.addWidget(self.identify_btn)
+        right.addLayout(id_row)
+        self.hint = QLabel("Open the camera, capture, then drag a box around the object.", objectName="muted")
+        self.hint.setWordWrap(True)
+        right.addWidget(self.hint)
         right.addWidget(QLabel("Resources", objectName="head"))
         self.topics = QLabel("Ask a question to see resources.", objectName="muted")
         self.topics.setWordWrap(True)
@@ -249,6 +358,7 @@ class Window(QMainWindow):
         bridge.vision_result.connect(self.on_vision)
         bridge.camera_state.connect(self.on_camera_state)
         bridge.preview.connect(self.on_preview)
+        bridge.still.connect(self.on_still)
         bridge.models_ready.connect(self.on_models_ready)
         bridge.models_failed.connect(self.on_models_failed)
         bridge.mic_status.connect(lambda on, text: self.mic_label.setText(text))
@@ -266,10 +376,6 @@ class Window(QMainWindow):
             self.new_chat()
         self.bridge.submit(text)
 
-    def look(self) -> None:
-        self.status.setText("Looking…")
-        self.bridge.look()
-
     def on_camera_toggled(self, on: bool) -> None:
         self.bridge.set_camera(on)
 
@@ -277,20 +383,28 @@ class Window(QMainWindow):
         self.camera_btn.blockSignals(True)
         self.camera_btn.setChecked(on)
         self.camera_btn.blockSignals(False)
-        self.camera_btn.setText("Turn camera off" if on else "Turn camera on")
-        if not on:
-            self.preview_label.clear()
-            self.preview_label.setText("Camera is off")
+        self.camera_btn.setText("Close camera" if on else "Open camera")
+        self.capture_btn.setEnabled(on)
+        if on:
+            self._still_shown = False          # a retake returns to the live preview
+            self.frame_view.set_selectable(False)
+            self.identify_btn.setEnabled(False)
+            self.hint.setText("Camera on. Hold the object steady, then click Capture.")
+        elif self.frame_view.selection() is None and not self._still_shown:
+            self.frame_view.set_text("Camera is off")
         self.status.setText(text)
 
+    def on_still(self, frame) -> None:
+        self._still_shown = True
+        self.frame_view.set_frame(frame)
+        self.frame_view.set_selectable(True)
+        self.identify_btn.setEnabled(True)
+        self.hint.setText("Drag a box around the object, then click Identify selection. "
+                          "Without a box, the whole picture is used.")
+
     def on_preview(self, frame) -> None:
-        import cv2
-        from PySide6.QtGui import QImage, QPixmap
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        h, w, _ = rgb.shape
-        image = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888).copy()
-        self.preview_label.setPixmap(QPixmap.fromImage(image).scaled(
-            self.preview_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        if not self._still_shown:
+            self.frame_view.set_frame(frame)
 
     def on_vision(self, data: dict) -> None:
         if "error" in data:

@@ -6,6 +6,7 @@ import logging
 from typing import Iterator
 
 from alfred.core.assistant import Assistant
+from alfred.llm.base import ChatMessage
 from alfred.memory import commands
 from alfred.memory.store import MemoryStore
 
@@ -60,6 +61,8 @@ class Brain:
         self.last_footer = ""   # sources line for the last reply (shown on the terminal, never spoken)
         self.last_hits: list = []   # library passages used for the last reply (for the UI)
         self.last_question = ""
+        # Optional: text -> answer for questions about the camera (or None to let the model answer).
+        self.vision_hook = None
 
     @property
     def llm(self):
@@ -86,6 +89,20 @@ class Brain:
             self.memory.add_message(self.conversation_id, "assistant", reply)
             yield reply
             return
+
+        if self.vision_hook is not None:
+            try:
+                answer = self.vision_hook(text)
+            except Exception:  # a camera problem must never block a reply
+                log.exception("vision answer failed; using the model instead")
+                answer = None
+            if answer:
+                self.last_footer, self.last_hits = "", []
+                self.assistant.history.append(ChatMessage("user", text))
+                self.assistant.history.append(ChatMessage("assistant", answer))
+                self.memory.add_message(self.conversation_id, "assistant", answer)
+                yield answer
+                return
 
         try:
             facts = self.memory.retrieve_facts(text)

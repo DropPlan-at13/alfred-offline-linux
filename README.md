@@ -49,10 +49,11 @@ library doesn't cover a question, ALFRED says so instead of making things up.
 <tr>
 <td width="50%" valign="top">
 
-### 👁️ Point the camera, get the name and the link
-Show it an object. An on-device classifier (MobileNetV2, CPU) names it, looks it up on Wikipedia, and
-gives you the page and search links. Unsure? It says so and offers search links rather than guessing.
-**The picture never leaves your computer.**
+### 👁️ Capture, draw a box, get the name and the link
+Open the camera, click **Capture** (the light goes off), then drag a box around the object and click
+**Identify selection**. Only that part of the picture is classified, on your CPU, once per request, so
+nothing runs in the background. You get the name, Wikipedia links, and an answer in chat when you ask
+"what am I showing?". The picture never leaves your computer.
 
 </td>
 <td width="50%" valign="top">
@@ -120,7 +121,7 @@ Other ways to run it:
 |---|---|
 | `alfred-chat` | Text chat in the terminal |
 | `alfred-voice` | Voice conversation: "hello alfred" … "alfred stop" |
-| `alfred-vision` | Take a picture and say what it is (`--image FILE` to test a file) |
+| `alfred-vision` | Identify a picture (`--image FILE`, optionally `--box x,y,w,h` for part of it) |
 | `alfred-library add paper.pdf` | Add a document to your library |
 | `alfred-memory list` | Show what ALFRED remembers, and how each fact was stored |
 
