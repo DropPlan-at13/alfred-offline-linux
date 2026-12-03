@@ -1,0 +1,70 @@
+# ALFRED default configuration (Phase 1). Paths are relative to the project root.
+llm:
+  backend: llamacpp
+  # Default model: Qwen3-1.7B Q4_K_M (fastest, lowest memory; 24 tok/s, 2.25 GB RSS).
+  # Optional: data/models/Qwen3-4B-Q4_K_M.gguf (9-10 tok/s, 4.7 GB RSS, 95.8% tool-call pass).
+  model_path: data/models/Qwen3-1.7B-Q4_K_M.gguf
+  n_ctx: 4096          # context window; KV cache grows with this
+  n_threads: 4         # CPU threads for generation (4 physical cores)
+  n_batch: 256         # prompt processing batch size
+  temperature: 0.7
+  top_p: 0.8
+  max_tokens: 512
+  no_think: true       # Qwen3 soft switch: skip the <think> block for lower latency
+  system_prompt: >-
+    You are ALFRED, a calm, precise and articulate personal assistant. Be concise,
+    technically accurate and helpful. Do not invent facts.
+
+resources:
+  max_ram_gb: 6.0      # budget for ALFRED's own processes (guidance from architecture doc)
+  min_free_ram_gb: 1.0 # warn when system MemAvailable drops below this
+
+logging:
+  level: INFO
+  file: data/logs/alfred.log
+
+voice:
+  input_device: null        # null = system default (PulseAudio). Use a device index or name to override.
+  output_device: null
+  vad_aggressiveness: 2     # 0 lenient .. 3 strict
+  silence_ms: 450
+  voice_max_tokens: 160    # spoken replies are short; caps time to finish speaking
+  max_utterance_s: 15.0
+  listen_timeout_s: 8.0
+  # Two words, so ordinary "hello" does not trigger it. Both words are in Vosk's vocabulary.
+  wake_phrase: "hello alfred"
+  stop_phrase: "alfred stop"
+  kws_model: data/models/voice/vosk-model-small-en-us-0.15
+  whisper_model: data/models/voice/ggml-base.en-q5_1.bin
+  whisper_threads: 4
+  tts_model: data/models/voice/en_GB-alan-medium.onnx
+  tts_speed: 1.0           # 1.0 = normal pace
+  reply_style: >-
+    Reply in at most three short sentences unless asked for detail. No markdown, lists or
+    code blocks: the reply is spoken aloud.
+  tts_cache_dir: data/cache/tts
+  pronunciations: config/pronunciations.yaml
+
+memory:
+  db_path: data/memory/alfred.db
+  embedding_dir: data/models/embed/bge-small-en-v1.5
+  duplicate_threshold: 0.93
+  retrieval_threshold: 0.40
+  top_k: 5
+
+library:
+  chunk_words: 170
+  overlap_words: 30
+  top_k: 4
+  min_similarity: 0.55   # calibrated on clean test PDFs: relevant 0.75-0.86, unrelated 0.41-0.47
+
+vision:
+  model_path: data/models/vision/mobilenetv2-12.onnx   # ImageNet-1k, runs on the CPU
+  labels_path: data/models/vision/imagenet_classes.txt
+  camera_index: 0               # /dev/video0
+  warmup_frames: 8              # let auto-exposure settle before taking the still
+  top_k: 3
+  min_confidence: 0.25          # below this ALFRED says it is not sure and shows search links
+  online_lookup: true           # looks the label up on Wikipedia; the image is never sent
+  wiki_language: en
+  lookup_timeout_s: 6.0

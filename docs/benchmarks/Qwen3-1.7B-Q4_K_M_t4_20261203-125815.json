@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-03T12:58:15",
+  "model": "Qwen3-1.7B-Q4_K_M.gguf",
+  "threads": 4,
+  "n_ctx": 4096,
+  "n_batch": 256,
+  "max_tokens": 160,
+  "load_s": 0.917,
+  "peak_rss_mb": 2248.4,
+  "decode_tok_s_median": 24.38,
+  "decode_tok_s_min": 22.47,
+  "decode_tok_s_max": 24.52,
+  "samples": [
+    {
+      "run": 0,
+      "prompt": "Explain the role of the integral term in",
+      "ttft_s": 0.383,
+      "total_s": 2.937,
+      "output_tokens": 62,
+      "decode_tok_s": 24.28
+    },
+    {
+      "run": 0,
+      "prompt": "Write a Python function that returns the",
+      "ttft_s": 0.299,
+      "total_s": 6.71,
+      "output_tokens": 157,
+      "decode_tok_s": 24.49
+    },
+    {
+      "run": 0,
+      "prompt": "What is the difference between a BJT and",
+      "ttft_s": 0.323,
+      "total_s": 1.954,
+      "output_tokens": 40,
+      "decode_tok_s": 24.52
+    },
+    {
+      "run": 1,
+      "prompt": "Explain the role of the integral term in",
+      "ttft_s": 0.3,
+      "total_s": 2.856,
+      "output_tokens": 60,
+      "decode_tok_s": 23.48
+    },
+    {
+      "run": 1,
+      "prompt": "Write a Python function that returns the",
+      "ttft_s": 0.304,
+      "total_s": 6.713,
+      "output_tokens": 157,
+      "decode_tok_s": 24.49
+    },
+    {
+      "run": 1,
+      "prompt": "What is the difference between a BJT and",
+      "ttft_s": 0.398,
+      "total_s": 2.178,
+      "output_tokens": 40,
+      "decode_tok_s": 22.47
+    }
+  ]
+}

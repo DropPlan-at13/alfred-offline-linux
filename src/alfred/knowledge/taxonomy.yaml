@@ -1,0 +1,30 @@
+# Knowledge categories and the keywords that suggest them. A document is assigned to the
+# category whose keywords occur most often in its text. Override with: alfred-library add --category X
+electronics:
+  label: Electronics engineering
+  keywords: [transistor, mosfet, bjt, op-amp, operational amplifier, diode, amplifier, circuit,
+             pcb, microcontroller, embedded, sensor, semiconductor, resistor, capacitor, adc, dac,
+             instrumentation, signal processing, filter, communication system]
+electrical:
+  label: Electrical engineering
+  keywords: [transformer, induction motor, synchronous machine, generator, power system,
+             inverter, plc, scada, transmission line, distribution, relay, switchgear, grid,
+             electrical machine, pid controller, control system, feedback, automation]
+mechanical:
+  label: Mechanical engineering
+  keywords: [stress, strain, thermodynamics, fluid mechanics, beam, gear, bearing, kinematics,
+             vibration, machine design, manufacturing, material science, fatigue, heat transfer,
+             finite element, cad, dynamics]
+robotics:
+  label: Robotics and automation
+  keywords: [robot, manipulator, inverse kinematics, trajectory, ros2, ros, moveit, gazebo,
+             slam, lidar, odometry, humanoid, end effector, motion planning, sensor fusion,
+             isaac sim, computer vision]
+ai_cs:
+  label: AI and computer science
+  keywords: [python, algorithm, data structure, machine learning, neural network, deep learning,
+             transformer model, language model, llm, nlp, linux, git, compiler, software,
+             api, c++, pytorch, tensorflow, embedding]
+general:
+  label: General
+  keywords: []

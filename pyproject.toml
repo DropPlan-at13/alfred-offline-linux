@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alfred"
+version = "0.2.0"
+description = "ALFRED - offline-first local engineering assistant"
+requires-python = ">=3.10"
+dependencies = [
+    "PyYAML>=6.0",
+    "llama-cpp-python>=0.3.38",
+    "numpy>=1.24",
+    "sounddevice>=0.5",
+    "webrtcvad>=2.0.10",
+    "vosk>=0.3.45",
+    "pywhispercpp>=1.5",
+    "piper-tts>=1.2",
+    "tokenizers>=0.15",
+    "pymupdf>=1.24",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+ui = ["PySide6>=6.6"]                          # desktop window (alfred-ui)
+vision = ["opencv-python-headless>=4.8", "onnxruntime>=1.16"]   # camera + on-device image labels
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+alfred-chat = "alfred.cli:main"
+alfred-voice = "alfred.voice_cli:main"
+alfred-memory = "alfred.memory_cli:main"
+alfred-library = "alfred.library_cli:main"
+alfred-ui = "alfred.ui.__main__:main"
+alfred-vision = "alfred.vision.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

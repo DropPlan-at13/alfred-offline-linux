@@ -1,0 +1,67 @@
+# ---- Runtime data: personal, large, or regenerated. Never commit these. ----
+# memory DB, your PDF library, models, caches, logs, camera outputs
+data/
+/models/
+/scratch/
+scratchpad/
+
+# ---- Model files (downloaded by scripts/, too big for git) ----
+*.gguf
+*.onnx
+*.bin
+*.pt
+*.safetensors
+
+# ---- Personal documents you may place in the project ----
+*.pdf
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ---- Images/audio captured at runtime ----
+*.wav
+*.mp3
+*.jpg
+*.jpeg
+*.png
+!tests/fixtures/*.png
+!docs/images/*.png
+
+# ---- Secrets and local settings ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*secrets*.yaml
+*secrets*.json
+.claude/settings.local.json
+.claude/*.local.*
+
+# ---- Python ----
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ---- Editors and OS ----
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

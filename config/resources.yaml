@@ -1,0 +1,43 @@
+# Web resources offered for a question, by topic. Each link is a SEARCH page for the question.
+# Links are only opened when you click them, in Chrome or Brave. {q} is replaced by the URL-encoded question.
+topics:
+  geopolitics:
+    keywords: [geopolitic, war, treaty, sanction, diplomacy, election, government, nato, border,
+               conflict, alliance, foreign policy, united nations, parliament, president, prime minister]
+    links:
+      - {name: Wikipedia, url: "https://en.wikipedia.org/w/index.php?search={q}"}
+      - {name: BBC News, url: "https://www.bbc.co.uk/search?q={q}"}
+      - {name: Britannica, url: "https://www.britannica.com/search?query={q}"}
+  education:
+    keywords: [learn, course, study, tutorial, exam, gate, syllabus, lecture, homework, degree,
+               university, school, teach, quiz, interview]
+    links:
+      - {name: Khan Academy, url: "https://www.khanacademy.org/search?page_search_query={q}"}
+      - {name: MIT OpenCourseWare, url: "https://ocw.mit.edu/search/?q={q}"}
+      - {name: Wikipedia, url: "https://en.wikipedia.org/w/index.php?search={q}"}
+  engineering:
+    keywords: [engineer, circuit, controller, pid, motor, robot, mechanical, electrical, electronics,
+               mosfet, transistor, op-amp, amplifier, machine, structure, finite element, cad,
+               kinematics, ros, sensor, pcb, microcontroller]
+    links:
+      - {name: Google Scholar, url: "https://scholar.google.com/scholar?q={q}"}
+      - {name: MIT OpenCourseWare, url: "https://ocw.mit.edu/search/?q={q}"}
+      - {name: Wikipedia, url: "https://en.wikipedia.org/w/index.php?search={q}"}
+  science:
+    keywords: [science, physics, chemistry, biology, astronomy, space, nasa, quantum, planet, galaxy,
+               telescope, molecule, experiment, climate, universe, exoplanet, star, solar]
+    links:
+      - {name: NASA, url: "https://www.nasa.gov/search/?query={q}"}
+      - {name: Google Scholar, url: "https://scholar.google.com/scholar?q={q}"}
+      - {name: Wikipedia, url: "https://en.wikipedia.org/w/index.php?search={q}"}
+  geography:
+    keywords: [geography, country, capital, continent, river, mountain, map, population, city,
+               ocean, region, island, desert, latitude, longitude, india, chennai, china, africa]
+    links:
+      - {name: Wikipedia, url: "https://en.wikipedia.org/w/index.php?search={q}"}
+      - {name: Google Maps, url: "https://www.google.com/maps/search/{q}"}
+      - {name: National Geographic, url: "https://www.nationalgeographic.com/search?q={q}"}
+general:
+  links:
+    - {name: Wikipedia, url: "https://en.wikipedia.org/w/index.php?search={q}"}
+    - {name: Google, url: "https://www.google.com/search?q={q}"}
