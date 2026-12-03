@@ -37,11 +37,14 @@ def main(argv: list[str] | None = None) -> int:
             print("Note: the image is very dark. Improve the light for a better answer.")
 
     clf = Classifier(s.resolve(v.model_path), s.resolve(v.labels_path), top_k=v.top_k)
-    sighting = identify_frame(frame, clf, min_confidence=v.min_confidence,
-                              online=v.online_lookup and not args.no_lookup,
-                              lang=v.wiki_language, timeout=v.lookup_timeout_s)
-    if sighting.confident:
+    sighting = identify_frame(frame, clf, online=v.online_lookup and not args.no_lookup,
+                              lang=v.wiki_language, timeout=v.lookup_timeout_s,
+                              min_confidence=v.min_confidence, maybe_confidence=v.maybe_confidence,
+                              min_margin=v.min_margin)
+    if sighting.level == "confident":
         print(f"ALFRED sees: {sighting.best.label} ({sighting.best.probability:.0%})")
+    elif sighting.level == "maybe":
+        print(f"ALFRED's guess (not confident): {sighting.best.label} ({sighting.best.probability:.0%})")
     else:
         print("ALFRED is not sure. Closest guesses:")
     for p in sighting.predictions:

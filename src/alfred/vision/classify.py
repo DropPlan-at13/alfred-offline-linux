@@ -1,7 +1,7 @@
 """On-device image classification: MobileNetV2 (ONNX, ImageNet-1k) on the CPU.
 
-ImageNet has 1000 categories. Anything outside them is labelled as the closest category, and the
-confidence is low; the caller then offers search links instead of a confident answer."""
+ImageNet has 1000 categories. Anything outside them is labelled as the nearest category, so the
+decision layer (identify.py) treats a single frame's top guess with suspicion."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -11,12 +11,24 @@ import numpy as np
 
 MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+LOW_LIGHT = 80.0   # mean brightness (0-255) below which contrast is boosted before classifying
 
 
 @dataclass(frozen=True)
 class Prediction:
     label: str
     probability: float
+
+
+def enhance_low_light(bgr: np.ndarray) -> np.ndarray:
+    """Boost local contrast on dark frames (CLAHE on the lightness channel). Bright frames pass through."""
+    import cv2
+
+    if float(bgr.mean()) >= LOW_LIGHT:
+        return bgr
+    lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
+    lab[:, :, 0] = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(lab[:, :, 0])
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
 
 
 def preprocess(bgr: np.ndarray) -> np.ndarray:
@@ -55,8 +67,14 @@ class Classifier:
         self.labels = load_labels(labels_path)
         self.top_k = top_k
 
-    def classify(self, bgr: np.ndarray) -> list[Prediction]:
-        logits = self.session.run(None, {self._input: preprocess(bgr)[None]})[0][0]
-        probs = softmax(logits)
+    def probabilities(self, bgr: np.ndarray) -> np.ndarray:
+        """Probability for each of the 1000 labels."""
+        logits = self.session.run(None, {self._input: preprocess(enhance_low_light(bgr))[None]})[0][0]
+        return softmax(logits)
+
+    def top(self, probs: np.ndarray) -> list[Prediction]:
         order = np.argsort(-probs)[: self.top_k]
         return [Prediction(self.labels[i], float(probs[i])) for i in order]
+
+    def classify(self, bgr: np.ndarray) -> list[Prediction]:
+        return self.top(self.probabilities(bgr))

@@ -63,10 +63,13 @@ vision:
   labels_path: data/models/vision/imagenet_classes.txt
   camera_index: 0               # /dev/video0
   settle_seconds: 1.5           # run the camera this long before the first picture (auto-exposure)
-  auto_identify_s: 2.0          # how often the live view is checked for a new object
+  sample_interval_s: 0.5        # how often the view is sampled
+  smooth_samples: 4             # decisions average this many samples (about 2 s), so noise is ignored
   idle_off_s: 300               # camera turns itself off after 5 min without a new object (0 = never)
   top_k: 3
-  min_confidence: 0.25          # below this ALFRED says it is not sure and shows search links
+  min_confidence: 0.35          # confident: named and looked up (also needs min_margin over the 2nd guess)
+  maybe_confidence: 0.15        # between this and min_confidence: named as a guess, not looked up
+  min_margin: 0.10
   online_lookup: true           # looks the label up on Wikipedia; the image is never sent
   wiki_language: en
   lookup_timeout_s: 6.0

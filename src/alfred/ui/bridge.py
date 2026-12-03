@@ -115,9 +115,11 @@ class Bridge(QObject):
                              self.settings.resolve(v.labels_path), top_k=v.top_k)
             self._session = VisionSession(
                 clf, camera_factory=lambda: Camera(v.camera_index),
-                min_confidence=v.min_confidence, online=v.online_lookup, lang=v.wiki_language,
+                min_confidence=v.min_confidence, maybe_confidence=v.maybe_confidence,
+                min_margin=v.min_margin, online=v.online_lookup, lang=v.wiki_language,
                 timeout=v.lookup_timeout_s, settle_seconds=v.settle_seconds,
-                auto_interval_s=v.auto_identify_s, idle_off_s=v.idle_off_s,
+                sample_interval_s=v.sample_interval_s, smooth_samples=v.smooth_samples,
+                idle_off_s=v.idle_off_s,
                 on_sighting=self._on_sighting,
                 on_preview=lambda frame: self.preview.emit(frame),
                 on_camera=lambda on, text: self.camera_state.emit(on, text))

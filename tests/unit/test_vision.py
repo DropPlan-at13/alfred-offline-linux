@@ -56,7 +56,7 @@ def test_unsure_sends_nothing(monkeypatch):
     _no_network(monkeypatch, calls)
     clf = FakeClassifier([("spotlight", 0.05)])
     s = ident.identify_frame(np.zeros((224, 224, 3), np.uint8), clf, min_confidence=0.25, online=True)
-    assert calls == [] and not s.confident and s.links
+    assert calls == [] and not s.confident and s.level == "unknown" and s.links == []
 
 
 def test_lookup_off_sends_nothing(monkeypatch):

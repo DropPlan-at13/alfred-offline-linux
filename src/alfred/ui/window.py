@@ -301,8 +301,11 @@ class Window(QMainWindow):
         self.status.setText("Ready")
         if data.get("dark"):
             self.chat.append("<p style='color:#e0b04a'>The picture is very dark. Improve the light.</p>")
-        if sighting.confident:
+        if sighting.level == "confident":
             head = f"ALFRED sees: <b>{html.escape(sighting.best.label)}</b> ({sighting.best.probability:.0%})"
+        elif sighting.level == "maybe":
+            head = (f"Maybe a <b>{html.escape(sighting.best.label)}</b> "
+                    f"({sighting.best.probability:.0%}). Not confident enough to look up.")
         else:
             head = "ALFRED is not sure what this is."
         self.chat.append(f"<p style='margin:8px 0 2px 0;color:#8fb3ff'>{head}</p>")
