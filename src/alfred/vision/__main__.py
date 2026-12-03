@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     else:
         try:
-            frame = capture_frame(v.camera_index, v.warmup_frames)
+            frame = capture_frame(v.camera_index, v.settle_seconds)
         except CameraError as exc:
             print(f"Camera: {exc}", file=sys.stderr)
             return 1

@@ -83,7 +83,9 @@ class VisionSettings:
     model_path: str = "data/models/vision/mobilenetv2-12.onnx"
     labels_path: str = "data/models/vision/imagenet_classes.txt"
     camera_index: int = 0
-    warmup_frames: int = 8
+    settle_seconds: float = 1.5       # camera runs this long before the first picture (auto-exposure)
+    auto_identify_s: float = 2.0      # how often the live view is checked for a new object
+    idle_off_s: float = 300.0         # camera switches itself off after this long without a new object (0 = never)
     top_k: int = 3
     min_confidence: float = 0.25      # top guess must reach this before ALFRED names it
     online_lookup: bool = True        # send only the label text to Wikipedia; never the image

@@ -208,6 +208,18 @@ class Window(QMainWindow):
 
         # ---- right: resources -------------------------------------------------------
         right = QVBoxLayout()
+        self.preview_label = QLabel("Camera is off")
+        self.preview_label.setAlignment(Qt.AlignCenter)
+        self.preview_label.setFixedSize(316, 237)
+        self.preview_label.setStyleSheet("background:#05070d; border:1px solid #22304d; "
+                                         "border-radius:10px; color:#5f6e8a;")
+        right.addWidget(self.preview_label)
+        self.camera_btn = QPushButton("Turn camera on")
+        self.camera_btn.setCheckable(True)
+        self.camera_btn.setToolTip("The camera stays on until you turn it off, or after 5 minutes "
+                                   "without a new object.")
+        self.camera_btn.toggled.connect(self.on_camera_toggled)
+        right.addWidget(self.camera_btn)
         right.addWidget(QLabel("Resources", objectName="head"))
         self.topics = QLabel("Ask a question to see resources.", objectName="muted")
         self.topics.setWordWrap(True)
@@ -235,6 +247,8 @@ class Window(QMainWindow):
         bridge.timing.connect(self.on_timing)
         bridge.resources_ready.connect(self.on_resources)
         bridge.vision_result.connect(self.on_vision)
+        bridge.camera_state.connect(self.on_camera_state)
+        bridge.preview.connect(self.on_preview)
         bridge.models_ready.connect(self.on_models_ready)
         bridge.models_failed.connect(self.on_models_failed)
         bridge.mic_status.connect(lambda on, text: self.mic_label.setText(text))
@@ -253,12 +267,32 @@ class Window(QMainWindow):
         self.bridge.submit(text)
 
     def look(self) -> None:
-        self.look_btn.setEnabled(False)
         self.status.setText("Looking…")
         self.bridge.look()
 
+    def on_camera_toggled(self, on: bool) -> None:
+        self.bridge.set_camera(on)
+
+    def on_camera_state(self, on: bool, text: str) -> None:
+        self.camera_btn.blockSignals(True)
+        self.camera_btn.setChecked(on)
+        self.camera_btn.blockSignals(False)
+        self.camera_btn.setText("Turn camera off" if on else "Turn camera on")
+        if not on:
+            self.preview_label.clear()
+            self.preview_label.setText("Camera is off")
+        self.status.setText(text)
+
+    def on_preview(self, frame) -> None:
+        import cv2
+        from PySide6.QtGui import QImage, QPixmap
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        h, w, _ = rgb.shape
+        image = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888).copy()
+        self.preview_label.setPixmap(QPixmap.fromImage(image).scaled(
+            self.preview_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
     def on_vision(self, data: dict) -> None:
-        self.look_btn.setEnabled(True)
         if "error" in data:
             self.status.setText(data["error"])
             self.chat.append(f"<p style='color:#e0827a'>{html.escape(data['error'])}</p>")

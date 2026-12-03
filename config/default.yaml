@@ -62,7 +62,9 @@ vision:
   model_path: data/models/vision/mobilenetv2-12.onnx   # ImageNet-1k, runs on the CPU
   labels_path: data/models/vision/imagenet_classes.txt
   camera_index: 0               # /dev/video0
-  warmup_frames: 8              # let auto-exposure settle before taking the still
+  settle_seconds: 1.5           # run the camera this long before the first picture (auto-exposure)
+  auto_identify_s: 2.0          # how often the live view is checked for a new object
+  idle_off_s: 300               # camera turns itself off after 5 min without a new object (0 = never)
   top_k: 3
   min_confidence: 0.25          # below this ALFRED says it is not sure and shows search links
   online_lookup: true           # looks the label up on Wikipedia; the image is never sent

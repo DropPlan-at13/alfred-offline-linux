@@ -38,6 +38,8 @@ class Bridge(QObject):
     models_failed = Signal(str)
     mic_status = Signal(bool, str)
     vision_result = Signal(object)        # dict: sighting summary, or {"error": text}
+    camera_state = Signal(bool, str)      # camera on/off, status text
+    preview = Signal(object)              # numpy BGR frame for the live preview
 
     def __init__(self, settings, use_mic: bool = True, parent=None) -> None:
         super().__init__(parent)
@@ -46,7 +48,7 @@ class Bridge(QObject):
         self.va = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
-        self._classifier = None
+        self._session = None
 
     # ---- lifecycle ---------------------------------------------------------------
     def start(self) -> None:
@@ -81,6 +83,8 @@ class Bridge(QObject):
             self.models_failed.emit(f"voice loop stopped: {exc}")
 
     def shutdown(self) -> None:
+        if self._session is not None:
+            self._session.stop("closed")
         if self._loop is not None and self.va is not None:
             fut = asyncio.run_coroutine_threadsafe(self.va.shutdown(), self._loop)
             try:
@@ -99,29 +103,59 @@ class Bridge(QObject):
         if self.va is not None:
             self.va.stop_now()
 
+    # ---- camera ------------------------------------------------------------------
+    def _vision(self):
+        """The camera session, created on first use (loads the classifier once)."""
+        if self._session is None:
+            from alfred.vision.camera import Camera
+            from alfred.vision.classify import Classifier
+            from alfred.vision.session import VisionSession
+            v = self.settings.vision
+            clf = Classifier(self.settings.resolve(v.model_path),
+                             self.settings.resolve(v.labels_path), top_k=v.top_k)
+            self._session = VisionSession(
+                clf, camera_factory=lambda: Camera(v.camera_index),
+                min_confidence=v.min_confidence, online=v.online_lookup, lang=v.wiki_language,
+                timeout=v.lookup_timeout_s, settle_seconds=v.settle_seconds,
+                auto_interval_s=v.auto_identify_s, idle_off_s=v.idle_off_s,
+                on_sighting=self._on_sighting,
+                on_preview=lambda frame: self.preview.emit(frame),
+                on_camera=lambda on, text: self.camera_state.emit(on, text))
+        return self._session
+
+    def set_camera(self, on: bool) -> None:
+        threading.Thread(target=self._set_camera, args=(on,), name="alfred-camera-ctl",
+                         daemon=True).start()
+
+    def _set_camera(self, on: bool) -> None:
+        from alfred.vision.camera import CameraError
+        try:
+            session = self._vision()
+            session.start() if on else session.stop("Camera off")
+        except CameraError as exc:
+            self.camera_state.emit(False, str(exc))
+            self.vision_result.emit({"error": str(exc)})
+        except Exception as exc:
+            log.exception("camera control failed")
+            self.camera_state.emit(False, f"Camera problem: {exc}")
+
     def look(self) -> None:
-        """Take a camera still and identify it. Runs on its own thread; the LLM is not involved."""
+        """Identify what the camera sees now. Turns the camera on if it is off, and leaves it on."""
         threading.Thread(target=self._look, name="alfred-look", daemon=True).start()
 
     def _look(self) -> None:
-        from alfred.vision.camera import CameraError, capture_frame, too_dark
-        from alfred.vision.classify import Classifier
-        from alfred.vision.identify import identify_frame
-        v = self.settings.vision
+        from alfred.vision.camera import CameraError
         try:
-            if self._classifier is None:
-                self._classifier = Classifier(self.settings.resolve(v.model_path),
-                                              self.settings.resolve(v.labels_path), top_k=v.top_k)
-            frame = capture_frame(v.camera_index, v.warmup_frames)
-            sighting = identify_frame(frame, self._classifier, min_confidence=v.min_confidence,
-                                      online=v.online_lookup, lang=v.wiki_language,
-                                      timeout=v.lookup_timeout_s)
-            self.vision_result.emit({"sighting": sighting, "dark": too_dark(frame)})
+            self._vision().identify_now()
         except CameraError as exc:
+            self.camera_state.emit(False, str(exc))
             self.vision_result.emit({"error": str(exc)})
         except Exception as exc:
             log.exception("vision failed")
             self.vision_result.emit({"error": f"Vision failed: {exc}"})
+
+    def _on_sighting(self, sighting, dark: bool) -> None:
+        self.vision_result.emit({"sighting": sighting, "dark": dark})
 
     def set_speak(self, on: bool) -> None:
         if self.va is not None:

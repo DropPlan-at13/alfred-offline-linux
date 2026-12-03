@@ -25,7 +25,8 @@ class Sighting:
 
 
 def identify_frame(bgr: np.ndarray, classifier: Classifier, *, min_confidence: float,
-                   online: bool, lang: str = "en", timeout: float = 6.0) -> Sighting:
+                   online: bool, lang: str = "en", timeout: float = 6.0,
+                   lookup_fn=None) -> Sighting:
     predictions = classifier.classify(bgr)
     best = predictions[0]
     confident = best.probability >= min_confidence
@@ -40,7 +41,8 @@ def identify_frame(bgr: np.ndarray, classifier: Classifier, *, min_confidence: f
         return sighting
     sighting.searched = best.label
     try:
-        sighting.pages = lookup(best.label, lang=lang, timeout=timeout)
+        fetch = lookup_fn or lookup
+        sighting.pages = fetch(best.label, lang=lang, timeout=timeout)
         if not sighting.pages:
             sighting.note = "No Wikipedia page found for that label."
     except LookupError_:
